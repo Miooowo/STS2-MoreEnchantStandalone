@@ -8,11 +8,15 @@ using MegaCrit.Sts2.Core.Models;
 namespace MoreEnchant.Standalone;
 
 /// <summary>
-/// 本模组 <see cref="ModEnchantmentTemplate"/> 若未在资源中提供 <c>enchantments/&lt;id&gt;.png</c>，
-/// 在语言为简体中文（<c>zhs</c>）时，将 <see cref="EnchantmentModel.IconPath"/> 从原版 missing 贴图改为模组内附魔书图标（源资源 <c>images/enchantments/enchanted_book.gif</c>，Godot 无法导入 GIF，故使用同目录导出的 <c>enchanted_book.png</c> 纹理；需在 PCK 中存在）；其他语言仍用原版 missing。
+/// 附魔 <see cref="EnchantmentModel.IconPath"/> 兜底：
+/// <list type="bullet">
+/// <item>自定义图标路径在资源中不存在时，先改为原版 missing，避免 AssetCache 永久标记失败并拖垮卡组 UI。</item>
+/// <item>本模组 <see cref="ModEnchantmentTemplate"/> 若仍落到 missing，且语言为简体中文（<c>zhs</c>），再改为模组内附魔书图标
+/// （源资源 <c>images/enchantments/enchanted_book.gif</c>，Godot 无法导入 GIF，故使用同目录导出的 <c>enchanted_book.png</c>）。</item>
+/// </list>
 /// </summary>
 [HarmonyPatch(typeof(EnchantmentModel), "get_IconPath")]
-	internal static class EnchantmentModMissingIconFallbackPatch
+internal static class EnchantmentModMissingIconFallbackPatch
 {
 	private const string SimplifiedChineseLanguageCode = "zhs";
 
@@ -25,6 +29,14 @@ namespace MoreEnchant.Standalone;
 	[HarmonyPostfix]
 	private static void Postfix(EnchantmentModel __instance, ref string __result)
 	{
+		if (!string.IsNullOrEmpty(__result)
+		    && __result != EnchantmentModel.MissingIconPath
+		    && !ResourceLoader.Exists(__result, string.Empty))
+		{
+			__result = EnchantmentModel.MissingIconPath;
+			IconPathCacheField.SetValue(__instance, __result);
+		}
+
 		if (__result != EnchantmentModel.MissingIconPath)
 			return;
 		if (LocManager.Instance == null || LocManager.Instance.Language != SimplifiedChineseLanguageCode)

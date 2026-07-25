@@ -15,6 +15,7 @@
 
 ### 修复
 - 适配打出后去向钩子：`ModifyCardPlayResultPileTypeAndPosition` 更名为 `ModifyCardPlayResultLocation`（返回 `CardLocation`）。
+- 附魔图标资源缺失或损坏时改为兜底贴图，并跳过图标路径无效的随机池候选，避免开局附魔后检视卡牌/打开卡组整页空白（典型如其他模组损坏的 `tar_world_*` 图标）。
 
 ## 0.12.2-beta
 

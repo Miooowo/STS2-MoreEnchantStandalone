@@ -20,6 +20,7 @@ using MegaCrit.Sts2.Core.Random;
 using MegaCrit.Sts2.Core.Runs;
 using MoreEnchant.Enchantments;
 using MoreEnchant.Enchantments.Beta;
+using MoreEnchant.Standalone;
 using MoreEnchant.Standalone.Compat;
 
 namespace MoreEnchant;
@@ -497,7 +498,8 @@ internal static class MoreEnchantCardRewardUtil
 	}
 
 	private static bool IsEligibleRewardTemplate(EnchantmentModel t) =>
-		t is not DeprecatedEnchantment and not MockFreeEnchantment and not IEventExclusiveEnchantment;
+		t is not DeprecatedEnchantment and not MockFreeEnchantment and not IEventExclusiveEnchantment
+		&& EnchantmentIconLoadFallbackPatch.HasResolvableIconPath(t);
 
 	/// <summary>设置页黑名单候选：与随机池资格一致（不含 Beta / 白黑名单过滤）。</summary>
 	internal static IEnumerable<EnchantmentModel> EnumerateSettingsPoolCandidates() =>

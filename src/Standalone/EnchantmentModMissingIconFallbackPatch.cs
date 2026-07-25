@@ -2,7 +2,6 @@ using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Helpers;
-using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 
 namespace MoreEnchant.Standalone;
@@ -11,15 +10,13 @@ namespace MoreEnchant.Standalone;
 /// 附魔 <see cref="EnchantmentModel.IconPath"/> 兜底：
 /// <list type="bullet">
 /// <item>自定义图标路径在资源中不存在时，先改为原版 missing，避免 AssetCache 永久标记失败并拖垮卡组 UI。</item>
-/// <item>本模组 <see cref="ModEnchantmentTemplate"/> 若仍落到 missing，且语言为简体中文（<c>zhs</c>），再改为模组内附魔书图标
-/// （源资源 <c>images/enchantments/enchanted_book.gif</c>，Godot 无法导入 GIF，故使用同目录导出的 <c>enchanted_book.png</c>）。</item>
+/// <item>本模组 <see cref="ModEnchantmentTemplate"/> 若仍落到 missing，则改为模组内附魔书图标
+/// （源资源 <c>images/enchantments/enchanted_book.gif</c>，Godot 无法导入 GIF，故使用同目录导出的 <c>enchanted_book.png</c>；不限语言）。</item>
 /// </list>
 /// </summary>
 [HarmonyPatch(typeof(EnchantmentModel), "get_IconPath")]
 internal static class EnchantmentModMissingIconFallbackPatch
 {
-	private const string SimplifiedChineseLanguageCode = "zhs";
-
 	private static readonly FieldInfo IconPathCacheField =
 		AccessTools.Field(typeof(EnchantmentModel), "_iconPath")!;
 
@@ -38,8 +35,6 @@ internal static class EnchantmentModMissingIconFallbackPatch
 		}
 
 		if (__result != EnchantmentModel.MissingIconPath)
-			return;
-		if (LocManager.Instance == null || LocManager.Instance.Language != SimplifiedChineseLanguageCode)
 			return;
 		if (!typeof(ModEnchantmentTemplate).IsAssignableFrom(__instance.GetType()))
 			return;

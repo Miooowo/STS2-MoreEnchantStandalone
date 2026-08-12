@@ -72,20 +72,23 @@ public sealed class DemonShieldShareBlockEnchantment : ModEnchantmentTemplate, I
 			card,
 			null);
 
-		var block = (decimal)self.Block;
-		if (block <= 0m)
-			return;
-
+		// 索引同步依赖列表顺序一致：按 NetId / CombatId 稳定排序，避免各端 GetTeammatesOf 次序不同导致给错人或 checksum 分叉。
 		var allies = cs.GetTeammatesOf(self)
 			.Where(c => c is { IsAlive: true, IsPlayer: true } && c != self)
+			.OrderBy(static c => c.Player?.NetId ?? 0UL)
+			.ThenBy(static c => c.CombatId ?? 0u)
 			.ToList();
 		if (allies.Count == 0)
 			return;
+
+		var block = (decimal)self.Block;
 		var isMultiplayer = RunManager.Instance?.NetService?.Type.IsMultiplayer() == true;
 		var isChoiceOwner = !isMultiplayer || LocalContext.IsMe(player);
 		var synchronizer = isMultiplayer ? await WaitForPlayerChoiceSynchronizerAsync() : null;
 		if (isMultiplayer && synchronizer == null)
 		{
+			if (block <= 0m)
+				return;
 			// 极端情况下同步器缺失时，回退到确定性目标，避免继续出现 checksum 分叉。
 			await CreatureCmd.GainBlock(allies[0], block, ValueProp.Move, cardPlay);
 			return;
@@ -97,8 +100,17 @@ public sealed class DemonShieldShareBlockEnchantment : ModEnchantmentTemplate, I
 			var choiceId = synchronizer!.ReserveChoiceId(player);
 			if (isChoiceOwner)
 			{
-				allyIndex = await SelectAllyIndexAsync(self, allies, isMultiplayer: true);
-				synchronizer.SyncLocalChoice(player, choiceId, PlayerChoiceResult.FromIndex(allyIndex ?? -1));
+				allyIndex = null;
+				try
+				{
+					// 无格挡时也走同步通道发 -1，保证各端 ReserveChoiceId 计数对齐，避免后续选择 ID 错位。
+					if (block > 0m)
+						allyIndex = await SelectAllyIndexAsync(self, allies, isMultiplayer: true);
+				}
+				finally
+				{
+					synchronizer.SyncLocalChoice(player, choiceId, PlayerChoiceResult.FromIndex(allyIndex ?? -1));
+				}
 			}
 			else
 			{
@@ -108,9 +120,13 @@ public sealed class DemonShieldShareBlockEnchantment : ModEnchantmentTemplate, I
 		}
 		else
 		{
+			if (block <= 0m)
+				return;
 			allyIndex = await SelectAllyIndexAsync(self, allies, isMultiplayer: false);
 		}
 
+		if (block <= 0m)
+			return;
 		if (allyIndex is null || allyIndex < 0 || allyIndex >= allies.Count)
 			return;
 
@@ -130,28 +146,9 @@ public sealed class DemonShieldShareBlockEnchantment : ModEnchantmentTemplate, I
 			? selfNode.GlobalPosition + Vector2.Down * 60f
 			: Vector2.Zero;
 
-		// 多人下各端 Overlay/手柄状态可能不一致，会导致 SelectionFinished 与格挡转移结果分叉（checksum 不一致）。
-		var useController = NControllerManager.Instance?.IsUsingController == true;
-		if (isMultiplayer)
-			useController = false;
-		var mode = useController ? TargetMode.Controller : TargetMode.ClickMouseToTarget;
-
-		List<Control>? whitelist = null;
-		if (useController && CombatManager.Instance.IsInProgress)
-		{
-			whitelist = allies
-				.Select(room.GetCreatureNode)
-				.Where(n => n != null)
-				.Select(n => n!.Hitbox)
-				.ToList();
-			if (whitelist.Count > 0)
-			{
-				room.RestrictControllerNavigation(whitelist);
-				whitelist[0].TryGrabFocus();
-			}
-		}
-
-		tm.StartTargeting(TargetType.AnyAlly, startPos, mode, ShouldCancelDemonShieldTargeting, null);
+		// 与星引擎联动选人一致：固定鼠标点选，避免手柄/导航状态在联机各端不一致。
+		_ = isMultiplayer;
+		tm.StartTargeting(TargetType.AnyAlly, startPos, TargetMode.ClickMouseToTarget, ShouldCancelDemonShieldTargeting, null);
 
 		Node? picked;
 		try

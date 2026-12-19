@@ -19,7 +19,7 @@ internal static class SoulDetachmentCleanupOnDeathPatch
 	[HarmonyPostfix]
 	private static void Postfix(
 		IRunState runState,
-		CombatState? combatState,
+		ICombatState? combatState,
 		Creature creature,
 		bool wasRemovalPrevented,
 		float deathAnimLength,
@@ -28,7 +28,7 @@ internal static class SoulDetachmentCleanupOnDeathPatch
 		__result = RunAfterHook(__result, combatState, creature);
 	}
 
-	private static async Task RunAfterHook(Task original, CombatState? combatState, Creature creature)
+	private static async Task RunAfterHook(Task original, ICombatState? combatState, Creature creature)
 	{
 		await original;
 		if (combatState == null || !creature.IsEnemy)

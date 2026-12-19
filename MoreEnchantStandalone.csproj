@@ -2,7 +2,7 @@
 
 	<PropertyGroup>
 
-		<Version>0.12.3.2</Version>
+		<Version>0.12.3.2-fix</Version>
 
 		<TargetFramework>net9.0</TargetFramework>
 

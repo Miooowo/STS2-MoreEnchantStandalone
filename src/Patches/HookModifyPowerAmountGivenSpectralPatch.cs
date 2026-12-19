@@ -17,7 +17,7 @@ internal static class HookModifyPowerAmountGivenSpectralPatch
 	private const decimal BlockMultiplier = 1.5m;
 
 	[HarmonyPostfix]
-	private static void Postfix(ref decimal __result, CombatState combatState, PowerModel power, Creature giver, decimal amount,
+	private static void Postfix(ref decimal __result, ICombatState combatState, PowerModel power, Creature giver, decimal amount,
 		Creature? target, CardModel? cardSource)
 	{
 		_ = combatState;

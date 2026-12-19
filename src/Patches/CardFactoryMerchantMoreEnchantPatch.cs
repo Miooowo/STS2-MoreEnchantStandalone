@@ -13,7 +13,7 @@ namespace MoreEnchant.Patches;
 [HarmonyPatch(
 	typeof(CardFactory),
 	nameof(CardFactory.CreateForMerchant),
-	[typeof(Player), typeof(IEnumerable<CardModel>), typeof(CardType)])]
+	[typeof(Player), typeof(IEnumerable<CardModel>), typeof(IEnumerable<CardModel>), typeof(CardType)])]
 internal static class CardFactoryMerchantMoreEnchantPatchCardType
 {
 	[HarmonyPostfix]
@@ -32,7 +32,7 @@ internal static class CardFactoryMerchantMoreEnchantPatchCardType
 [HarmonyPatch(
 	typeof(CardFactory),
 	nameof(CardFactory.CreateForMerchant),
-	[typeof(Player), typeof(IEnumerable<CardModel>), typeof(CardRarity)])]
+	[typeof(Player), typeof(IEnumerable<CardModel>), typeof(IEnumerable<CardModel>), typeof(CardRarity)])]
 internal static class CardFactoryMerchantMoreEnchantPatchCardRarity
 {
 	[HarmonyPostfix]

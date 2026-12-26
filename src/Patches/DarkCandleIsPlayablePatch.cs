@@ -1,7 +1,6 @@
 using System;
-using System.Linq;
-using System.Reflection;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Models;
 using MoreEnchant.Enchantments;
 using MoreEnchant.Standalone.Compat;
@@ -27,66 +26,30 @@ internal static class DarkCandleIsPlayablePatch
 	}
 }
 
-/// <summary>幽暗烛火：放开 CardModel.CanPlay() 判定，覆盖实际出牌路径。</summary>
-[HarmonyPatch(typeof(CardModel), nameof(CardModel.CanPlay), new Type[] { })]
-internal static class DarkCandleCanPlayPatch
-{
-	[HarmonyPostfix]
-	private static void Postfix(CardModel __instance, ref bool __result)
-	{
-		if (__result)
-			return;
-		if (__instance.Owner == null)
-			return;
-		if (!DarkCandleIsPlayablePatch_Helpers.HasDarkCandle(__instance))
-			return;
-
-		__result = true;
-	}
-}
-
-/// <summary>幽暗烛火：放开带 reason 的 CanPlay 判定，并清理阻止原因。</summary>
-[HarmonyPatch]
+/// <summary>幽暗烛火：放开带 reason 的 CanPlay 判定中由 Unplayable 关键词引起的阻止，不覆盖其他卡牌的 reason/preventer。</summary>
+[HarmonyPatch(
+	typeof(CardModel),
+	nameof(CardModel.CanPlay),
+	new[] { typeof(UnplayableReason), typeof(AbstractModel) },
+	new[] { ArgumentType.Out, ArgumentType.Out })]
 internal static class DarkCandleCanPlayWithReasonPatch
 {
-	private static Type? _reasonType;
-
-	private static MethodBase? TargetMethod()
-	{
-		var method = typeof(CardModel)
-			.GetMethods(BindingFlags.Instance | BindingFlags.Public)
-			.FirstOrDefault(m =>
-			{
-				if (m.Name != nameof(CardModel.CanPlay))
-					return false;
-				var ps = m.GetParameters();
-				return ps.Length == 2 &&
-				       ps[0].ParameterType.IsByRef &&
-				       ps[1].ParameterType.IsByRef &&
-				       ps[1].ParameterType.GetElementType() == typeof(AbstractModel);
-			});
-
-		_reasonType = method?.GetParameters()[0].ParameterType.GetElementType();
-		return method;
-	}
-
 	[HarmonyPostfix]
-	private static void Postfix(CardModel __instance, ref bool __result, object[] __args)
+	private static void Postfix(CardModel __instance, ref bool __result, ref UnplayableReason reason)
 	{
 		if (__result)
 			return;
-		if (__instance.Owner == null)
+		if (__instance.Owner?.PlayerCombatState == null)
+			return;
+		if ((__instance.CombatState ?? __instance.Owner.Creature?.CombatState) == null)
 			return;
 		if (!DarkCandleIsPlayablePatch_Helpers.HasDarkCandle(__instance))
 			return;
+		if (!reason.HasFlag(UnplayableReason.HasUnplayableKeyword))
+			return;
 
-		__result = true;
-		if (__args.Length >= 2)
-		{
-			if (_reasonType != null)
-				__args[0] = Activator.CreateInstance(_reasonType) ?? __args[0];
-			__args[1] = null!;
-		}
+		reason &= ~UnplayableReason.HasUnplayableKeyword;
+		__result = reason == UnplayableReason.None;
 	}
 }
 

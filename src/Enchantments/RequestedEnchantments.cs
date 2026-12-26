@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Reflection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -45,17 +44,11 @@ public sealed class DarkCandleEnchantment : ModEnchantmentTemplate, IRewardEncha
 		// 幽暗烛火允许打出原本不可打出的诅咒：附魔时移除 Unplayable 关键词，避免底层拦截。
 		try
 		{
-			var removeKeyword = typeof(CardCmd).GetMethod(
-				"RemoveKeyword",
-				BindingFlags.Public | BindingFlags.Static,
-				binder: null,
-				types: new[] { typeof(CardModel), typeof(CardKeyword) },
-				modifiers: null);
-			removeKeyword?.Invoke(null, new object[] { Card, CardKeyword.Unplayable });
+			CardCmd.RemoveKeyword(Card, CardKeyword.Unplayable);
 		}
 		catch
 		{
-			// 某些卡牌关键词集合不可变时忽略，交由 IsPlayable 补丁兜底。
+			// 某些卡牌关键词集合不可变时忽略，交由 CanPlay 补丁兜底。
 		}
 		CardCmd.ApplyKeyword(Card, CardKeyword.Exhaust);
 	}
